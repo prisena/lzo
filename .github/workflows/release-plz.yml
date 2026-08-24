@@ -5,10 +5,10 @@ name: release-plz
 #   lzo
 # Configuration lives in release-plz.toml.
 #
-# On every push to main:
+# The Prisena maintenance fork does not publish automatically. A maintainer must
+# deliberately dispatch this workflow after a separate release decision:
 #   - release-plz-pr:      opens/updates a human-reviewed version-bump PR
 #   - release-plz-release: publishes any crate whose version is ahead of crates.io
-#                          (release-plz resolves inter-crate dependency order)
 #
 # Binary distribution (if a release.yml is added) triggers on a manual `v[0-9]*` tag;
 # release-plz's per-crate tags (`lzo-v*`) never match it.
@@ -18,8 +18,7 @@ permissions:
   pull-requests: write
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: release-plz-${{ github.ref }}

@@ -3,7 +3,7 @@
 [![Crates.io](https://img.shields.io/crates/v/lzo.svg)](https://crates.io/crates/lzo)
 [![Docs.rs](https://docs.rs/lzo/badge.svg)](https://docs.rs/lzo)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![CI](https://github.com/SecurityRonin/lzo/actions/workflows/ci.yml/badge.svg)](https://github.com/SecurityRonin/lzo/actions/workflows/ci.yml)
+[![CI](https://github.com/prisena/lzo/actions/workflows/ci.yml/badge.svg)](https://github.com/prisena/lzo/actions/workflows/ci.yml)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2.svg)](https://github.com/sponsors/h4x0r)
 
 **The safe, `no_std`, zero-dependency pure-Rust LZO1X decompressor — hardened and fuzzed against malicious input.** Decode `lzo1x` data — from `lzop` files, the Linux kernel/initramfs, btrfs, or any tool built on liblzo2 — with zero C, zero dependencies, and `#![forbid(unsafe_code)]`.
