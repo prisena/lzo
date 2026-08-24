@@ -6,14 +6,14 @@ rust-version = "1.85"
 description = "Safe, dependency-free, no_std pure-Rust LZO1X decompressor — bounds-checked and fuzz-hardened for reading untrusted lzo1x_1 / lzo1x_999 streams."
 license = "Apache-2.0"
 readme = "README.md"
-repository = "https://github.com/SecurityRonin/lzo"
+repository = "https://github.com/prisena/lzo"
 homepage = "https://github.com/SecurityRonin/lzo"
 documentation = "https://docs.rs/lzo"
 authors = ["Albert Hui"]
 keywords = ["lzo", "lzo1x", "decompression", "no-std", "forensics"]
 categories = ["compression", "no-std"]
 # The differential oracle pulls a GPL-2.0 dev dependency; keep it out of the
-# published, MIT-licensed tarball entirely.
+# published, Apache-2.0-licensed tarball entirely.
 exclude = ["validation/lzodiff"]
 
 [features]

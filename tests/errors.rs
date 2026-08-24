@@ -4,13 +4,17 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use lzo::{decompress_into, Error};
+use lzo::{decompress_into, decompress_member_into, Error, MemberDecode};
 
 // "hello, lzo world!" compressed by liblzo2's lzo1x_1, then the EOF marker.
 const HELLO: &[u8] = &[
     34, 104, 101, 108, 108, 111, 44, 32, 108, 122, 111, 32, 119, 111, 114, 108, 100, 33, 0x11,
     0x00, 0x00,
 ];
+
+// One member whose literal payload contains the canonical end marker bytes.
+// A container must use decoder progress, never search raw input for the marker.
+const MARKER_LITERAL: &[u8] = &[0x14, 0x11, 0x00, 0x00, 0x11, 0x00, 0x00];
 
 #[test]
 fn input_shorter_than_marker_is_overrun() {
@@ -25,6 +29,10 @@ fn output_too_small_is_overrun() {
     let mut small = [0u8; 5]; // "hello, lzo world!" needs 17
     assert_eq!(
         decompress_into(HELLO, &mut small),
+        Err(Error::OutputOverrun)
+    );
+    assert_eq!(
+        decompress_member_into(HELLO, &mut small),
         Err(Error::OutputOverrun)
     );
 }
@@ -46,6 +54,58 @@ fn trailing_bytes_after_eof_are_rejected() {
     assert_eq!(
         decompress_into(&[0x11, 0x00, 0x00, 0x99], &mut [0u8; 4]),
         Err(Error::InputNotConsumed)
+    );
+}
+
+#[test]
+fn member_decode_reports_progress_without_scanning_literal_marker_bytes() {
+    let mut concatenated = MARKER_LITERAL.to_vec();
+    concatenated.extend_from_slice(HELLO);
+    let mut output = [0u8; 20];
+
+    let first = decompress_member_into(&concatenated, &mut output).unwrap();
+    assert_eq!(
+        first,
+        MemberDecode {
+            input_consumed: MARKER_LITERAL.len(),
+            output_written: 3,
+        }
+    );
+    assert_eq!(&output[..first.output_written], &[0x11, 0x00, 0x00]);
+
+    let second = decompress_member_into(
+        &concatenated[first.input_consumed..],
+        &mut output[first.output_written..],
+    )
+    .unwrap();
+    assert_eq!(
+        second,
+        MemberDecode {
+            input_consumed: HELLO.len(),
+            output_written: 17,
+        }
+    );
+    assert_eq!(&output[3..20], b"hello, lzo world!");
+}
+
+#[test]
+fn strict_decode_still_rejects_a_second_valid_member() {
+    let mut concatenated = MARKER_LITERAL.to_vec();
+    concatenated.extend_from_slice(HELLO);
+    assert_eq!(
+        decompress_into(&concatenated, &mut [0u8; 20]),
+        Err(Error::InputNotConsumed)
+    );
+}
+
+#[test]
+fn empty_member_still_advances_the_input_cursor() {
+    assert_eq!(
+        decompress_member_into(&[0x11, 0x00, 0x00], &mut []),
+        Ok(MemberDecode {
+            input_consumed: 3,
+            output_written: 0,
+        })
     );
 }
 
@@ -105,6 +165,7 @@ fn arbitrary_bytes_never_panic() {
             *b = (s >> 24) as u8;
         }
         let _ = decompress_into(&buf, &mut out);
+        let _ = decompress_member_into(&buf, &mut out);
     }
 }
 

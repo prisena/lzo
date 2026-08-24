@@ -18,6 +18,22 @@ assert_eq!(&out[..n], b"hello, lzo world!");
 
 That's it: hand it a raw block and a big-enough buffer, get the bytes back.
 
+## Prisena-maintained fork
+
+[`prisena/lzo`](https://github.com/prisena/lzo) is a maintenance fork of
+[`SecurityRonin/lzo`](https://github.com/SecurityRonin/lzo). Prisena keeps the
+decoder's safe, zero-dependency, `no_std` interface and carries the narrow
+member-progress seam needed by container adapters such as Apache ORC.
+
+`decompress_member_into` decodes exactly one complete LZO1X member and returns
+named input/output progress. The existing `decompress_into` interface remains
+strict and rejects every byte after its one member. Container-specific policy,
+including whether to iterate concatenated members, stays in the container
+adapter rather than this decoder.
+
+Consumers of fork-only interfaces must pin an immutable Git commit. Keep the
+original project as the `upstream` remote and preserve its license and notices.
+
 ## Why this crate
 
 LZO turns up in forensics and recovery — `lzop` archives, kernel/initramfs images, btrfs, anything built on liblzo2 — and there the bytes are often **untrusted, truncated, or deliberately malformed**. `lzo` is built decoder-first around the property that matters most there: **it cannot be made to misbehave on hostile input.**

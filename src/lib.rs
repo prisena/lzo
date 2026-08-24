@@ -53,6 +53,22 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
+/// Progress from decoding one complete raw LZO1X member.
+///
+/// A member ends at the canonical LZO1X end marker. `input_consumed` includes
+/// that marker, while `output_written` is the initialized prefix of the caller
+/// destination. Containers can advance both slices by these values to decode a
+/// concatenated sequence without searching compressed bytes for marker-like
+/// payload data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use]
+pub struct MemberDecode {
+    /// Bytes consumed from the input, including the member end marker.
+    pub input_consumed: usize,
+    /// Bytes initialized in the caller-owned destination.
+    pub output_written: usize,
+}
+
 /// Read one byte and advance.
 fn rd(src: &[u8], ip: &mut usize) -> Result<u8, Error> {
     let b = *src.get(*ip).ok_or(Error::InputOverrun)?;
@@ -125,11 +141,16 @@ fn copy_match(dst: &mut [u8], op: &mut usize, distance: usize, length: usize) ->
     Ok(())
 }
 
-/// Decompress a raw LZO1X block into `dst`, returning the number of bytes
-/// written. `dst` must be large enough to hold the entire decompressed output.
+/// Decompress one complete raw LZO1X member from the start of `src` into
+/// `dst`, returning its exact input and output progress.
+///
+/// `src` may contain additional members or container bytes after the first
+/// member. This function stops only when the decoder reaches the first valid
+/// end marker; it never searches raw input for marker bytes. Use
+/// [`decompress_into`] when the input must contain exactly one member.
 ///
 /// Decodes standard `lzo1x_*` streams (no kernel bitstream-version extension).
-pub fn decompress_into(src: &[u8], dst: &mut [u8]) -> Result<usize, Error> {
+pub fn decompress_member_into(src: &[u8], dst: &mut [u8]) -> Result<MemberDecode, Error> {
     if src.len() < 3 {
         return Err(Error::InputOverrun);
     }
@@ -205,10 +226,10 @@ pub fn decompress_into(src: &[u8], dst: &mut [u8]) -> Result<usize, Error> {
                 if length != 3 {
                     return Err(Error::Malformed);
                 }
-                if ip < src.len() {
-                    return Err(Error::InputNotConsumed);
-                }
-                return Ok(op);
+                return Ok(MemberDecode {
+                    input_consumed: ip,
+                    output_written: op,
+                });
             }
             distance = hi + dist_part + 0x4000;
         }
@@ -216,6 +237,22 @@ pub fn decompress_into(src: &[u8], dst: &mut [u8]) -> Result<usize, Error> {
         copy_literals(src, &mut ip, dst, &mut op, next)?;
         state = next;
     }
+}
+
+/// Decompress a raw LZO1X block into `dst`, returning the number of bytes
+/// written. `dst` must be large enough to hold the entire decompressed output.
+///
+/// The input must contain exactly one complete member. Bytes after that member
+/// return [`Error::InputNotConsumed`]. Containers that deliberately allow
+/// concatenated members should iterate [`decompress_member_into`] instead.
+///
+/// Decodes standard `lzo1x_*` streams (no kernel bitstream-version extension).
+pub fn decompress_into(src: &[u8], dst: &mut [u8]) -> Result<usize, Error> {
+    let decoded = decompress_member_into(src, dst)?;
+    if decoded.input_consumed != src.len() {
+        return Err(Error::InputNotConsumed);
+    }
+    Ok(decoded.output_written)
 }
 
 /// Decompress a raw LZO1X block, allocating an output of at most `max_len`
